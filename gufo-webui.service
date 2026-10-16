@@ -1,0 +1,24 @@
+[Unit]
+Description=gufo-webui chat UI for gufo inference server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=maks
+ExecStart=/home/maks/build/gufo-webui/gufo-webui \
+  -listen 127.0.0.1:3000 \
+  -upstream http://127.0.0.1:8999
+# The proxy starts fine with the upstream down and answers 502 until gufo
+# appears, so no hard dependency on the container here.
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths=/home/maks/build/gufo-webui
+
+[Install]
+WantedBy=multi-user.target

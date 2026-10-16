@@ -80,6 +80,23 @@ LISTEN=0.0.0.0:3000 UPSTREAM=http://gpu-box:8999 ./run-gufo-webui.sh
 Then open http://localhost:3000 — chat history is kept by the UI in your
 browser's localStorage.
 
+## Run at boot (systemd)
+
+A ready-made system unit ships as [gufo-webui.service](gufo-webui.service).
+Install it (adjust `User=`/paths if yours differ):
+
+```bash
+sudo cp gufo-webui.service /etc/systemd/system/gufo-webui.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now gufo-webui
+journalctl -u gufo-webui -f        # logs
+```
+
+The binary does not need the gufo server to be up at start: it serves the UI
+immediately and answers `502` from API routes until the upstream appears, so
+boot order does not matter. (If you also want the gufo container itself to
+autostart at boot, look into podman Quadlet units.)
+
 ## Updating the UI from llama.cpp
 
 ```bash
