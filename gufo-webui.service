@@ -9,7 +9,7 @@ User=maks
 # Install the binary to /usr/local/bin: SELinux blocks systemd from exec'ing
 # binaries labelled user_home_t (exits with status=203/EXEC).
 ExecStart=/usr/local/bin/gufo-webui \
-  -listen 127.0.0.1:3000 \
+  -listen 0.0.0.0:3000 \
   -upstream http://127.0.0.1:8999
 # The proxy starts fine with the upstream down and answers 502 until gufo
 # appears, so no hard dependency on the container here.
