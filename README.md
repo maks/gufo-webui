@@ -80,22 +80,66 @@ LISTEN=0.0.0.0:3000 UPSTREAM=http://gpu-box:8999 ./run-gufo-webui.sh
 Then open http://localhost:3000 — chat history is kept by the UI in your
 browser's localStorage.
 
-## Run at boot (systemd)
+## Install as a boot-time service (systemd)
 
-A ready-made system unit ships as [gufo-webui.service](gufo-webui.service).
-Install it (adjust `User=`/paths if yours differ):
+A ready-made system unit ships as [gufo-webui.service](gufo-webui.service)
+(edit `User=`, `-listen` and `-upstream` first if your setup differs).
+
+**1. Install the binary to `/usr/local/bin`.** This matters: systemd is
+denied by SELinux from executing binaries labelled `user_home_t` (anything
+in your home directory), which shows up as
+`status=203/EXEC ... Permission denied` in `systemctl status`.
+
+```bash
+./build.sh
+sudo cp gufo-webui /usr/local/bin/gufo-webui
+```
+
+**2. Install and enable the unit:**
 
 ```bash
 sudo cp gufo-webui.service /etc/systemd/system/gufo-webui.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now gufo-webui
-journalctl -u gufo-webui -f        # logs
 ```
 
-The binary does not need the gufo server to be up at start: it serves the UI
-immediately and answers `502` from API routes until the upstream appears, so
-boot order does not matter. (If you also want the gufo container itself to
-autostart at boot, look into podman Quadlet units.)
+**3. Verify:**
+
+```bash
+systemctl status gufo-webui --no-pager   # expect: active (running)
+ss -ltn | grep 3000                      # unit binds 0.0.0.0:3000 (LAN)
+curl -s http://127.0.0.1:3000/health     # proxied upstream health JSON
+journalctl -u gufo-webui -f              # logs
+```
+
+Notes:
+
+- The binary does not need the gufo server up at start: it serves the UI
+  immediately and answers `502` from API routes until the upstream appears,
+  so boot order does not matter. (To autostart the gufo container itself at
+  boot, look into podman Quadlet units.)
+- **LAN access:** the shipped unit binds `0.0.0.0:3000` and the UI has no
+  authentication — anyone on the network can use the model. Make sure your
+  firewall allows the port (check with `sudo firewall-cmd --list-ports`)
+  or change `-listen` to `127.0.0.1:3000` for local-only.
+- If you had a manual `run-gufo-webui.sh` running, stop it first, or the
+  service fails with `bind: address already in use`.
+- A crash-looped service needs `sudo systemctl reset-failed gufo-webui`
+  after fixing the cause.
+
+**Updating after a code change:**
+
+```bash
+./build.sh && sudo cp gufo-webui /usr/local/bin/ && sudo systemctl restart gufo-webui
+```
+
+**Uninstall:**
+
+```bash
+sudo systemctl disable --now gufo-webui
+sudo rm /etc/systemd/system/gufo-webui.service /usr/local/bin/gufo-webui
+sudo systemctl daemon-reload
+```
 
 ## Updating the UI from llama.cpp
 
