@@ -1,0 +1,4 @@
+.gocache/
+.gopath/
+gufo-webui
+.config/
