@@ -1,17 +1,25 @@
 # gufo-webui
 
-Single-binary chat web UI for a [gufo](https://github.com/gufo-org) inference
-server (OpenAI-compatible). It serves the llama.cpp chat UI and
+Single-binary chat web UI for OpenAI-compatible inference servers (gufo,
+crucible, llama-server, ...). It serves the llama.cpp chat UI and
 reverse-proxies the API calls the UI makes (`/v1/*`, `/props`, `/health`) to
-the upstream gufo server. UI and API share one origin, so there are no CORS
-issues, and an upstream API key can be injected server-side so it never
-appears in the browser.
+one or more upstream servers. UI and API share one origin, so there are no
+CORS issues, and upstream API keys can be injected server-side so they never
+appear in the browser.
+
+With more than one upstream, `/v1/models` answers with the merged list of all
+reachable servers, and every request routes to the upstream that serves the
+model id in its body (`?model=` for `/props`). Unknown or missing model ids go
+to the first upstream. `/health` reports healthy when any upstream answers.
+Engines without a `/props` route answer 404 there; the UI logs a warning and
+continues (it only uses props for display).
 
 Because gufo is not byte-identical to llama-server, the proxy normalises a
 few behaviours the UI relies on:
 
-- `GET /props` gets `?model=<served>` injected (gufo requires it, llama-server does not)
+- `GET /props` gets `?model=<served>` injected (gufo requires it, llama-server does not), and an engine without a `/props` route gets a synthesized llama.cpp-style props built from its `/v1/models` entry (crucible), because the UI treats any `/props` failure as "server unavailable"
 - `POST /v1/*` bodies without a `model` field get the served model filled in (llama-server defaults to its loaded model; the UI often omits it, e.g. for title generation)
+- llama.cpp-UI-only request fields that an engine refuses (crucible rejects `backend_sampling`, `return_progress`, `reasoning_format`, `timings_per_token`) are learned per upstream: when an engine answers 400 with an `error.param`, the proxy strips that field for that engine and retries the request; later requests pre-strip it. gufo accepts every field, so its set stays empty and it loses nothing
 
 ## Build
 
@@ -30,7 +38,9 @@ Start a gufo server first (any OpenAI-compatible endpoint will do), then:
 ```bash
 ./gufo-webui                                  # UI on http://127.0.0.1:3000 -> upstream http://127.0.0.1:8999
 ./gufo-webui -upstream http://127.0.0.1:9001  # point at another server
+./gufo-webui -upstream http://127.0.0.1:8999,http://127.0.0.1:8790  # gufo + crucible, routed by model id
 ./gufo-webui -api-key s3cret                  # inject Bearer token on upstream requests
+./gufo-webui -api-keys tok-a,tok-b            # one token per upstream, same order
 ./gufo-webui -listen 0.0.0.0:3000             # expose on the LAN
 ```
 

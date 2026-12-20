@@ -1,5 +1,6 @@
 [Unit]
-Description=gufo-webui chat UI for gufo inference server
+# gufo-webui: chat UI proxying gufo (:8999) and crucible (:8790), routed by model id.
+Description=gufo-webui chat UI for local inference servers
 Wants=network-online.target
 After=network-online.target
 
@@ -10,9 +11,9 @@ User=maks
 # binaries labelled user_home_t (exits with status=203/EXEC).
 ExecStart=/usr/local/bin/gufo-webui \
   -listen 0.0.0.0:3000 \
-  -upstream http://127.0.0.1:8999
-# The proxy starts fine with the upstream down and answers 502 until gufo
-# appears, so no hard dependency on the container here.
+  -upstream http://127.0.0.1:8999,http://127.0.0.1:8790
+# The proxy starts fine with the upstreams down and answers 502 until they
+# appear, so there is no hard dependency on the gufo container or crucible here.
 Restart=on-failure
 RestartSec=3
 
